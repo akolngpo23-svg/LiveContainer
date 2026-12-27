@@ -80,7 +80,9 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     
     @AppStorage("LCMultitaskMode", store: LCUtils.appGroupUserDefault) var multitaskMode: MultitaskMode = .virtualWindow
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkModeIcon = false
-    
+    @State private var counterTaps = 0
+    @State private var lastCounterTap = Date.distantPast
+
     @State private var isViewAppeared = false
     
     @ObservedObject var searchContext: SearchContext = SearchContext()
@@ -193,8 +195,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                         .padding(.horizontal)
                         .foregroundStyle(.gray)
                         .animation(searchContext.isTyping ? nil : .easeInOut, value: appCount)
-                        .onTapGesture(count: 3) {
-                            Task { await authenticateUser() }
+                        .onTapGesture {
+                            counterTapped()
                         }
                 }.animation(searchContext.isTyping ? nil : .easeInOut, value: LCUtils.appGroupUserDefault.bool(forKey: "LCStrictHiding"))
 
@@ -1039,6 +1041,16 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         
     }
     
+    // Counted by hand because SwiftUI's multi-tap gesture has no adjustable gap between taps.
+    func counterTapped() {
+        let now = Date()
+        counterTaps = now.timeIntervalSince(lastCounterTap) <= 3 ? counterTaps + 1 : 1
+        lastCounterTap = now
+        guard counterTaps >= 15 else { return }
+        counterTaps = 0
+        Task { await authenticateUser() }
+    }
+
     func authenticateUser() async {
         do {
             if !(try await LCUtils.authenticateUser()) {
